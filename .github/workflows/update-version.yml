@@ -1,0 +1,112 @@
+name: Update version
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: '目标适配版本号，如 2.0.0（三段数字，不带 v）'
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  update-version:
+    name: Bump version via PR
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      pull-requests: write
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Validate version
+        id: version
+        shell: bash
+        env:
+          INPUT_VERSION: ${{ inputs.version }}
+        run: |
+          VERSION="$INPUT_VERSION"
+          if ! [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "::error::版本号非法：$VERSION（要求形如 2.0.0 的三段数字，不带 v 前缀）"
+            exit 1
+          fi
+          echo "value=${VERSION}" >> "$GITHUB_OUTPUT"
+
+      - name: Read current version
+        id: current
+        shell: bash
+        run: |
+          CURRENT="$(node -p "require('./package.json').version.replace(/^v/, '')")"
+          echo "value=${CURRENT}" >> "$GITHUB_OUTPUT"
+
+      - name: Update version references
+        if: steps.version.outputs.value != steps.current.outputs.value
+        shell: bash
+        run: |
+          OLD="${{ steps.current.outputs.value }}"
+          NEW="${{ steps.version.outputs.value }}"
+          OLD_RE="${OLD//./\\.}"
+
+          # package.json / package-lock.json（保持现有 v 前缀格式）
+          sed -i "s/\"version\": \"v${OLD_RE}\"/\"version\": \"v${NEW}\"/g" package.json package-lock.json
+
+          # PKGBUILD / PKGBUILD.local：更新 pkgver，pkgrel 重置为 1
+          for f in PKGBUILD PKGBUILD.local; do
+            if [ -f "$f" ]; then
+              sed -i "s/^pkgver=${OLD_RE}/pkgver=${NEW}/" "$f"
+              sed -i "s/^pkgrel=[0-9][0-9]*/pkgrel=1/" "$f"
+            fi
+          done
+
+          # .SRCINFO（存在才更新；字段前有 tab 缩进）
+          if [ -f .SRCINFO ]; then
+            sed -i "s/^\([[:space:]]*pkgver = \)${OLD_RE}/\1${NEW}/" .SRCINFO
+            sed -i "s/^\([[:space:]]*pkgrel = \)[0-9][0-9]*/\11/" .SRCINFO
+            sed -i "s/-${OLD_RE}\.tar\.gz/-${NEW}.tar.gz/g" .SRCINFO
+          fi
+
+          # README.md 中的下载链接与构建命令版本号
+          if [ -f README.md ]; then
+            sed -i "s/${OLD_RE}/${NEW}/g" README.md
+          fi
+
+          echo "Updated ${OLD} -> ${NEW}"
+
+      - name: Check diff
+        id: diff
+        shell: bash
+        run: |
+          if git diff --quiet; then
+            echo "changed=false" >> "$GITHUB_OUTPUT"
+            echo "No changes detected."
+          else
+            echo "changed=true" >> "$GITHUB_OUTPUT"
+            git diff --stat
+          fi
+
+      - name: Create pull request
+        if: steps.diff.outputs.changed == 'true'
+        uses: peter-evans/create-pull-request@v6
+        with:
+          token: ${{ secrets.GITHUB_TOKEN }}
+          commit-message: "chore: bump version to v${{ steps.version.outputs.value }}"
+          branch: bot/bump-version-${{ steps.version.outputs.value }}
+          delete-branch: true
+          title: "chore: bump version to v${{ steps.version.outputs.value }}"
+          body: |
+            Manual version bump to `v${{ steps.version.outputs.value }}`.
+
+            Updated: `package.json`, `package-lock.json`, `PKGBUILD`, `PKGBUILD.local`,
+            `.SRCINFO` (if present) and `README.md`. `pkgrel` reset to `1`.
+
+            This PR is created for review only — it is not merged automatically
+            and does not publish a Release.
+          base: main

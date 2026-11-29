@@ -1,6 +1,6 @@
 pkgbase = kook-electron
 	pkgdesc = KOOK Electron App (uses system electron; requires v34.5.8+)
-	pkgver = 0.96.1
+	pkgver = 2.0.0
 	pkgrel = 1
 	url = https://www.kookapp.cn/app/login/
 	arch = x86_64
@@ -12,7 +12,7 @@ pkgbase = kook-electron
 	optdepends = electron37: Alternative Electron 37 runtime
 	provides = kook-electron
 	options = !emptydirs
-	source = kook-electron-0.96.1.tar.gz
+	source = kook-electron-2.0.0.tar.gz
 	source = main.js
 	source = package.json
 	source = icon.png

@@ -1,6 +1,6 @@
 {
   "name": "kook-electron",
-  "version": "v0.96.1",
+  "version": "v2.0.0",
   "description": "KOOK Electron App",
   "main": "main.js",
   "author": {

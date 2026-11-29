@@ -25,7 +25,7 @@ npm run build
 ```bash
 cp -f PKGBUILD.local PKGBUILD
 rm -rf pkg/ src/ *.pkg.tar.zst
-cp dist/kook-electron-0.96.1.tar.gz .
+cp dist/kook-electron-2.0.0.tar.gz .
 makepkg -r
 ```
 
@@ -38,13 +38,13 @@ Archlinux(Arch 系):
 > 待稳定后上传 AUR
 
 ```bash
-wget https://github.com/miaoermua/kook-electron/releases/download/v0.96.1-1/kook-electron-1.2.9-1-x86_64.pkg.tar.zst
+wget https://github.com/miaoermua/kook-electron/releases/download/v2.0.0-1/kook-electron-2.0.0-1-x86_64.pkg.tar.zst
 sudo pacman -U kook*
 ```
 
 Debian/Ubuntu:
 
 ```bash
-wget https://github.com/miaoermua/kook-electron/releases/download/v0.96.1/kook-electron_0.96.1_amd64.deb
+wget https://github.com/miaoermua/kook-electron/releases/download/v2.0.0/kook-electron_2.0.0_amd64.deb
 sudo apt install kook*
 ```

@@ -1,8 +1,8 @@
 # Maintainer: miaoermua <miaoermua@gmail.com>
 
 pkgname=kook-electron
-pkgver=0.96.1
-pkgrel=3
+pkgver=2.0.0
+pkgrel=1
 pkgdesc="KOOK Electron App - KOOK is a free online voice platform. (Use system-wide electron; requires v34.5.8+)"
 arch=('x86_64')
 url="https://www.kookapp.cn/app/login/"
