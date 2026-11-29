@@ -22,6 +22,7 @@
 - `main.js` —— 主进程逻辑（除品牌字符串与 URL 外应完全一致）
 - `.github/workflows/*.yml` —— **必须逐字节一致**，不得出现一边有、另一边没有的情况
 - `package.json` 的 `scripts` / `devDependencies` 字段
+- `pnpm-workspace.yaml` 与 `pnpm-lock.yaml`（依赖与构建脚本白名单）
 - `AGENTS.md` 本身
 
 同步时只替换品牌相关内容，其余保持相同的内容、顺序与格式。
@@ -40,6 +41,16 @@
 - **仅打包脚本修复**（PKGBUILD 或打包配置的问题修复）按原规则调整 `pkgrel`，不改 `pkgver`。
 - 新适配版本发布时 `pkgrel` 重置为 `1`。
 - 不设置 `upstreamVersion` 字段，除非出现实际使用场景。
+
+## 依赖管理
+
+**强制使用 pnpm 管理依赖，不要使用 npm 或 yarn。**
+
+- 依赖树以 `pnpm-lock.yaml` 为准，提交时一并更新；不要生成 `package-lock.json`。
+- `package.json` 声明 `packageManager`（pnpm 版本），CI 通过 `pnpm/action-setup` 读取它。
+- pnpm 11+ 的构建脚本白名单写在 `pnpm-workspace.yaml` 的 `allowBuilds`（旧字段 `onlyBuiltDependencies` 已失效）。
+- CI 安装使用 `pnpm install --frozen-lockfile`，构建使用 `pnpm run build`。
+- CI 中禁止 electron-builder 自行发布（build.js 设 `publish: 'never'`），Release 由 workflow 的 `action-gh-release` 统一处理。
 
 ## 修改前检查
 

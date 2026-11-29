@@ -25,7 +25,7 @@ jobs:
       - name: Setup Node.js
         uses: actions/setup-node@v4
         with:
-          node-version: '20'
+          node-version: '22'
 
       - name: Validate version
         id: version
@@ -55,8 +55,9 @@ jobs:
           NEW="${{ steps.version.outputs.value }}"
           OLD_RE="${OLD//./\\.}"
 
-          # package.json / package-lock.json（保持现有 v 前缀格式）
-          sed -i "s/\"version\": \"v${OLD_RE}\"/\"version\": \"v${NEW}\"/g" package.json package-lock.json
+          # package.json（保持现有 v 前缀格式）
+          # pnpm-lock.yaml 不记录项目自身版本，无需改动。
+          sed -i "s/\"version\": \"v${OLD_RE}\"/\"version\": \"v${NEW}\"/g" package.json
 
           # PKGBUILD / PKGBUILD.local：更新 pkgver，pkgrel 重置为 1
           for f in PKGBUILD PKGBUILD.local; do
@@ -104,7 +105,7 @@ jobs:
           body: |
             Manual version bump to `v${{ steps.version.outputs.value }}`.
 
-            Updated: `package.json`, `package-lock.json`, `PKGBUILD`, `PKGBUILD.local`,
+            Updated: `package.json`, `PKGBUILD`, `PKGBUILD.local`,
             `.SRCINFO` (if present) and `README.md`. `pkgrel` reset to `1`.
 
             This PR is created for review only — it is not merged automatically
