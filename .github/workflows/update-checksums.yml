@@ -1,0 +1,99 @@
+name: Update checksums
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  update-checksums:
+    name: Refresh PKGBUILD checksums via PR
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      pull-requests: write
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Compute checksums
+        id: sums
+        shell: bash
+        run: |
+          # PKGBUILD 的 source 只包含仓库内三个文件，哈希全部在本地计算，
+          # 不下载任何外部产物。
+          H_MAIN="$(sha256sum main.js | cut -d' ' -f1)"
+          H_PKG="$(sha256sum package.json | cut -d' ' -f1)"
+          H_ICON="$(sha256sum icon.png | cut -d' ' -f1)"
+          {
+            echo "main=${H_MAIN}"
+            echo "pkg=${H_PKG}"
+            echo "icon=${H_ICON}"
+          } >> "$GITHUB_OUTPUT"
+
+      - name: Update PKGBUILD checksums
+        shell: bash
+        env:
+          H_MAIN: ${{ steps.sums.outputs.main }}
+          H_PKG: ${{ steps.sums.outputs.pkg }}
+          H_ICON: ${{ steps.sums.outputs.icon }}
+        run: |
+          for f in PKGBUILD PKGBUILD.local; do
+            [ -f "$f" ] || continue
+            awk -v h1="$H_MAIN" -v h2="$H_PKG" -v h3="$H_ICON" '
+              /^sha256sums=/ {
+                print "sha256sums=(\x27" h1 "\x27"
+                print "            \x27" h2 "\x27"
+                print "            \x27" h3 "\x27)"
+                skip = 1
+                next
+              }
+              skip == 1 && /^\)/ { skip = 0; next }
+              skip == 1 { next }
+              { print }
+            ' "$f" > "$f.tmp" && mv "$f.tmp" "$f"
+          done
+
+          # .SRCINFO（存在才更新；字段前有 tab 缩进）
+          if [ -f .SRCINFO ]; then
+            awk -v h1="$H_MAIN" -v h2="$H_PKG" -v h3="$H_ICON" '
+              /^\tsha256sums = / && !done {
+                print "\tsha256sums = " h1
+                print "\tsha256sums = " h2
+                print "\tsha256sums = " h3
+                done = 1
+                next
+              }
+              /^\tsha256sums = / && done { next }
+              { print }
+            ' .SRCINFO > .SRCINFO.tmp && mv .SRCINFO.tmp .SRCINFO
+          fi
+
+      - name: Check diff
+        id: diff
+        shell: bash
+        run: |
+          if git diff --quiet; then
+            echo "changed=false" >> "$GITHUB_OUTPUT"
+            echo "No checksum changes detected."
+          else
+            echo "changed=true" >> "$GITHUB_OUTPUT"
+            git diff --stat
+          fi
+
+      - name: Create pull request
+        if: steps.diff.outputs.changed == 'true'
+        uses: peter-evans/create-pull-request@v6
+        with:
+          token: ${{ secrets.GITHUB_TOKEN }}
+          commit-message: "chore: refresh PKGBUILD checksums"
+          branch: bot/update-checksums
+          delete-branch: true
+          title: "chore: refresh PKGBUILD checksums"
+          body: |
+            Recomputed `sha256sums` for `main.js`, `package.json` and `icon.png`
+            and updated `PKGBUILD`, `PKGBUILD.local` (and `.SRCINFO` if present).
+
+            This PR is created for review only — it is not merged automatically.
+          base: main
